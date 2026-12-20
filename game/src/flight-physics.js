@@ -43,6 +43,14 @@ function dragCoefficient(alpha) {
   return PLANE.dragConstant * (1 + PLANE.dragInduced * alpha * alpha);
 }
 
+/** A control moving towards what the pilot is asking for, and springing back when released. */
+function approach(current, wanted, rate, min, max, dt) {
+  const step = rate * dt;
+  if (wanted > current) return Math.min(max, current + step);
+  if (wanted < current) return Math.max(min, current - step);
+  return current;
+}
+
 /** The aircraft, in its own state. */
 export function createAircraft(world) {
   return {
@@ -89,6 +97,33 @@ export function createAircraft(world) {
   };
 }
 
+/** The pilot's hands, read by the flight model: the keys that are held this step. */
+function readControls(plane, controls, dt) {
+  const held = (control) => (control ? PLANE.controlRate : PLANE.controlReturn);
+  plane.elevator = approach(plane.elevator, controls.pitch, held(controls.pitch), PLANE.elevatorMin, PLANE.elevatorMax, dt);
+  plane.aileron = approach(plane.aileron, controls.roll, held(controls.roll), -1, 1, dt);
+  plane.rudder = approach(plane.rudder, controls.yaw, held(controls.yaw), -1, 1, dt);
+  if (controls.throttleUp) plane.throttle = Math.min(PLANE.throttleMax, plane.throttle + PLANE.throttleRate * dt);
+  if (controls.throttleDown) plane.throttle = Math.max(PLANE.throttleMin, plane.throttle - PLANE.throttleRate * dt);
+  if (controls.gearPressed) plane.gear = !plane.gear;
+}
+
+/** The engine: the thrust it makes now, and the fuel it has left after it. */
+function runEngine(plane, dt) {
+  const running = plane.engine && plane.fuel > 0;
+  const thrust = running ? plane.throttle * THRUST_MAX : 0;
+  if (running) {
+    plane.fuel = Math.max(0, plane.fuel - (PLANE.fuelBurnMax * plane.throttle + (plane.gear ? PLANE.gearFuelCost : 0)) * dt);
+    if (plane.fuel <= 0) plane.engine = false;
+  }
+  return thrust;
+}
+
+/** The ground the aircraft is over: the land, or the sea if the land is below it. */
+function groundUnder(plane, world) {
+  return Math.max(seaLevel(plane.z), groundHeight(plane.x, plane.z, world.strips));
+}
+
 /**
  * One step of flight. `controls` holds the keys the pilot is holding: pitch (up or down), roll
  * (left or right), yaw, throttle up or down, and the gear.
@@ -96,28 +131,10 @@ export function createAircraft(world) {
 export function stepFlight(plane, controls, world, dt = STEP) {
   if (plane.crash) return plane.crash;
 
-  // The controls move towards what the pilot is asking for, and spring back when released.
-  const towards = (current, wanted, rate, min, max) => {
-    const step = rate * dt;
-    if (wanted > current) return Math.min(max, current + step);
-    if (wanted < current) return Math.max(min, current - step);
-    return current;
-  };
-  plane.elevator = towards(plane.elevator, controls.pitch, controls.pitch ? PLANE.controlRate : PLANE.controlReturn, PLANE.elevatorMin, PLANE.elevatorMax);
-  plane.aileron = towards(plane.aileron, controls.roll, controls.roll ? PLANE.controlRate : PLANE.controlReturn, -1, 1);
-  plane.rudder = towards(plane.rudder, controls.yaw, controls.yaw ? PLANE.controlRate : PLANE.controlReturn, -1, 1);
-  if (controls.throttleUp) plane.throttle = Math.min(PLANE.throttleMax, plane.throttle + PLANE.throttleRate * dt);
-  if (controls.throttleDown) plane.throttle = Math.max(PLANE.throttleMin, plane.throttle - PLANE.throttleRate * dt);
-  if (controls.gearPressed) plane.gear = !plane.gear;
+  readControls(plane, controls, dt);
+  const thrust = runEngine(plane, dt);
 
-  // The engine: thrust along the nose, less when the fuel runs out.
-  const thrust = plane.engine && plane.fuel > 0 ? plane.throttle * THRUST_MAX : 0;
-  if (plane.engine && plane.fuel > 0) {
-    plane.fuel = Math.max(0, plane.fuel - (PLANE.fuelBurnMax * plane.throttle + (plane.gear ? PLANE.gearFuelCost : 0)) * dt);
-    if (plane.fuel <= 0) plane.engine = false;
-  }
-
-  const ground = Math.max(seaLevel(plane.z), groundHeight(plane.x, plane.z, world.strips));
+  const ground = groundUnder(plane, world);
   const wasOnGround = plane.onGround;
   // The clock runs on every step, on the ground as well as in the air.
   plane.time += dt / 3600;

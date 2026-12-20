@@ -1,13 +1,17 @@
-// The flight model: an aircraft that flies with lift and drag, trimmed for a speed, and a world
-// of terrain it flies over.
+// Coast Flight — the tuning sheet.
 //
-// Every number the flight feels like lives here, so the rest of the game can be about the flying
-// rather than about arithmetic.
+// Everything that has a number in it lives here: the aeroplane, the world it flies over, the wind
+// that pushes it about, the four missions it is asked to fly, and the colours the whole game is
+// painted in. Nothing outside this file holds a constant worth naming, so every other module can
+// be read as behaviour rather than as arithmetic.
+//
+// The aircraft's figures describe a real light aeroplane. It cruises near 60 m/s, it stalls at
+// 25 m/s, and it will not go much past 90 m/s even with everything it has.
 
-/** The simulation's fixed step, in seconds: 60 updates a second whatever the display's rate. */
+/** The simulation's fixed step, in seconds: sixty updates a second whatever the display does. */
 export const STEP = 1 / 60;
 
-/** The logical playfield. The renderer scales it to the window. */
+/** The logical playfield. The renderer scales this to the window it is handed. */
 export const FIELD = { width: 1280, height: 720 };
 
 /** The aircraft, in its own units. */

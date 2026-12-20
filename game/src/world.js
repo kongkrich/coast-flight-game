@@ -26,6 +26,12 @@ function noise(x, seed) {
   return a + (b - a) * t;
 }
 
+/** How far inland the land stands at a distance along the world: zero at the beach, one well up
+ *  the coast. It is what makes the hills come and go along the shore. */
+function inlandness(z) {
+  return Math.max(0, Math.sin(z / 3400 + 1.2));
+}
+
 /** The height of the sea's surface, in metres, at a distance along the world. */
 export function seaLevel(z) {
   return (z / WORLD.viewDistance) * WORLD.seaSlope;
@@ -40,9 +46,7 @@ export function terrainHeight(z) {
   const hills = Math.sin(z / WORLD.hillWavelength) * WORLD.relief * 0.55;
   const fine = (noise(z / WORLD.hillWavelengthFine, 3) - 0.5) * 2 * WORLD.reliefFine;
   const ridge = (noise(z / 260, 11) - 0.5) * 34;
-  const coast = Math.sin(z / 3400 + 1.2);
-  // The coast line: where the land is high the hills stand well inland of the beach.
-  const inland = Math.max(0, coast);
+  const inland = inlandness(z);
   return base + (hills + fine + ridge) * inland * 1.4;
 }
 

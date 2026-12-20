@@ -34,6 +34,27 @@ function blankControls() {
   };
 }
 
+/** The shortest way round from one bearing to another, in radians. */
+function angleTo(from, to) {
+  let error = to - from;
+  while (error > Math.PI) error -= Math.PI * 2;
+  while (error < -Math.PI) error += Math.PI * 2;
+  return error;
+}
+
+/** The bearing the aircraft should fly to reach the target, led so the turn is made on arrival. */
+function bearingTo(target, plane) {
+  if (!target.at) return target.heading ?? 0;
+  const dx = target.at.x - plane.x;
+  const dz = target.at.z - plane.z;
+  if (dz < -50) {
+    // The target is behind: turn straight at it and fly a circle back to it.
+    return Math.atan2(dx, dz);
+  }
+  const lead = Math.min(1200, dz);
+  return Math.atan2(dx * (1200 / Math.max(1, dz)), lead);
+}
+
 /**
  * The pilot: hold a height, hold a speed and fly at a bearing. It is the same pilot the flight test
  * uses, so what the screenshots show is a flight the model really flies.
@@ -48,20 +69,7 @@ function pilot(plane, world, target) {
   controls.pitch = wantPitch > plane.pitch + 0.012 ? 1 : wantPitch < plane.pitch - 0.012 ? -1 : 0;
 
   // The heading: towards the bearing, led so the turn is made on arrival.
-  let bearing = target.heading ?? 0;
-  if (target.at) {
-    const dx = target.at.x - plane.x;
-    const dz = target.at.z - plane.z;
-    if (dz < -50) {
-      bearing = Math.atan2(dx, dz);
-    } else {
-      const lead = Math.min(1200, dz);
-      bearing = Math.atan2(dx * (1200 / Math.max(1, dz)), lead);
-    }
-  }
-  let error = bearing - plane.heading;
-  while (error > Math.PI) error -= Math.PI * 2;
-  while (error < -Math.PI) error += Math.PI * 2;
+  const error = angleTo(plane.heading, bearingTo(target, plane));
   const wantRoll = Math.max(-0.5, Math.min(0.5, error * 1.1));
   controls.roll = wantRoll > plane.roll + 0.02 ? 1 : wantRoll < plane.roll - 0.02 ? -1 : 0;
 
@@ -69,6 +77,7 @@ function pilot(plane, world, target) {
   const wantSpeed = target.speed ?? trimSpeed(target.throttle ?? 0.62);
   controls.throttleUp = plane.speed < wantSpeed - 1.5;
   controls.throttleDown = plane.speed > wantSpeed + 1.5;
+  void world;
   return controls;
 }
 
@@ -88,8 +97,7 @@ function fly(sortie, plane, world, seconds, target, onStep, stopWhen) {
   const controls = blankControls();
   const steps = Math.round(seconds / STEP);
   for (let i = 0; i < steps; i += 1) {
-    const held = pilot(plane, world, target);
-    Object.assign(controls, held);
+    Object.assign(controls, pilot(plane, world, target));
     const outcome = stepFlight(plane, controls, world, STEP);
     if (outcome) break;
     if (onStep) onStep();
@@ -99,21 +107,8 @@ function fly(sortie, plane, world, seconds, target, onStep, stopWhen) {
   }
 }
 
-/**
- * Set the game up for the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it.
- */
-export function stageShot(name, world, plane, sortie) {
-  world.rings.forEach((ring) => {
-    ring.passed = false;
-  });
-  sortie.mission = 0;
-  sortie.completed = 0;
-  sortie.totalTime = 0;
-  sortie.time = 0;
-  sortie.crashed = false;
-  sortie.crashReason = '';
-  sortie.log = [];
+/** Put the aircraft back the way it was at the start of a sortie. */
+function resetPlane(plane, world) {
   plane.z = world.startZ;
   plane.x = world.startX;
   plane.y = world.startY;
@@ -133,6 +128,27 @@ export function stageShot(name, world, plane, sortie) {
   plane.stalled = false;
   plane.crash = null;
   plane.onGround = true;
+}
+
+/** Put the sortie back to the start of the first mission. */
+function resetSortie(sortie) {
+  sortie.mission = 0;
+  sortie.completed = 0;
+  sortie.totalTime = 0;
+  sortie.time = 0;
+  sortie.crashed = false;
+  sortie.crashReason = '';
+  sortie.log = [];
+}
+
+/**
+ * Set the game up for the named scene (start, play or end; any other name is start) and return the
+ * screen to draw over it.
+ */
+export function stageShot(name, world, plane, sortie) {
+  for (const ring of world.rings) ring.passed = false;
+  resetSortie(sortie);
+  resetPlane(plane, world);
 
   if (name === 'play') {
     // The departure, flown out to the rings: the aircraft climbs away from the strip and turns for

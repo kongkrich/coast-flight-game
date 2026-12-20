@@ -4,8 +4,8 @@
 // sortie. The simulation runs at a fixed 60 steps a second whatever the display's rate, so the
 // flying is the same on every machine.
 
-import { FIELD, STEP } from './flight-model.js';
-import { createControls, bindInput } from './input.js';
+import { FIELD, PLANE, STEP } from './flight-model.js';
+import { bindInput, createControls } from './input.js';
 import { createAircraft, stepFlight } from './flight-physics.js';
 import { checkMission, createSortie, currentMission, sortieScore, startMission } from './mission.js';
 import { SCREEN_BRIEF, SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE, render } from './render.js';
@@ -14,6 +14,9 @@ import { makeShotState } from './shots.js';
 
 /** Where the best score is kept between visits (this browser only). */
 const BEST_KEY = 'coast-flight.best';
+
+/** How many missions make up a sortie. */
+const MISSION_COUNT = 4;
 
 /** The game itself. */
 export function createGame(canvas) {
@@ -28,7 +31,7 @@ export function createGame(canvas) {
   let accumulator = 0;
   let last = 0;
   let running = false;
-  let camera = { yaw: 0, pitch: 0 };
+  const camera = { yaw: 0, pitch: 0, lookYaw: 0, lookPitch: 0 };
 
   try {
     best = Number(window.localStorage.getItem(BEST_KEY) ?? '0') || 0;
@@ -51,7 +54,7 @@ export function createGame(canvas) {
     plane.rudder = 0;
     plane.throttle = 0;
     plane.gear = false;
-    plane.fuel = 42;
+    plane.fuel = PLANE.fuelStart;
     plane.engine = true;
     plane.stalled = false;
     plane.crash = null;
@@ -73,21 +76,20 @@ export function createGame(canvas) {
       screen = SCREEN_OVER;
       return;
     }
-    if (checkMission(sortie, plane)) {
-      if (sortie.crashed) {
-        screen = SCREEN_OVER;
-        return;
-      }
-      sortie.completed += 1;
-      sortie.score = sortieScore(sortie, plane);
-      if (sortie.completed >= 4) {
-        screen = SCREEN_OVER;
-        return;
-      }
-      sortie.mission += 1;
-      startMission(sortie);
-      screen = SCREEN_BRIEF;
+    if (!checkMission(sortie, plane)) return;
+    if (sortie.crashed) {
+      screen = SCREEN_OVER;
+      return;
     }
+    sortie.completed += 1;
+    sortie.score = sortieScore(sortie, plane);
+    if (sortie.completed >= MISSION_COUNT) {
+      screen = SCREEN_OVER;
+      return;
+    }
+    sortie.mission += 1;
+    startMission(sortie);
+    screen = SCREEN_BRIEF;
   };
 
   /** The frame: draw everything, and run the simulation for the time that has passed. */

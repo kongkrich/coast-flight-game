@@ -3,6 +3,7 @@
 // Keyboard flies the aircraft (pitch, roll, yaw, throttle, gear, brakes). The mouse holds the
 // camera's look-around, and it never takes the controls away from the keyboard.
 
+/** What each key does. The names are the actions the flight model reads. */
 const KEY_MAP = {
   ArrowUp: 'pitch',
   KeyW: 'pitch',
@@ -55,7 +56,7 @@ export function bindInput(controls, canvas, onKey) {
     const rollRight = held.has('negRoll');
     controls.pitch = (pitchUp ? 1 : 0) - (pitchDown ? 1 : 0);
     controls.roll = (rollLeft ? 1 : 0) - (rollRight ? 1 : 0);
-    controls.yaw = (held.has('yaw') ? 1 : 0);
+    controls.yaw = held.has('yaw') ? 1 : 0;
     controls.throttleUp = held.has('throttleUp');
     controls.throttleDown = held.has('throttleDown');
     controls.brake = held.has('brake');
@@ -64,12 +65,14 @@ export function bindInput(controls, canvas, onKey) {
   const onKeyDown = (event) => {
     const action = KEY_MAP[event.code];
     if (!action) {
+      // A key the flight does not use: the game may still want it, for a screen change.
       if (onKey) onKey(event.code, event);
       return;
     }
     event.preventDefault();
     controls.anyPressed = true;
     if (action === 'gear') {
+      // The gear is a toggle, and the flight model consumes this flag once it has acted on it.
       controls.gearPressed = true;
       return;
     }
@@ -97,6 +100,7 @@ export function bindInput(controls, canvas, onKey) {
   };
 
   const onBlur = () => {
+    // The window lost the focus: let go of every key, or the aircraft flies on by itself.
     held.clear();
     update();
   };
