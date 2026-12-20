@@ -4,7 +4,7 @@
 // instruments on the glass. Everything is drawn with plain canvas calls, so the game needs no
 // library and no image files at all.
 
-import { FIELD, FONT, MONO, PALETTE, PLANE } from './flight-model.js';
+import { FIELD, FONT, MONO, PALETTE, PLANE, squallSeverity} from './flight-model.js';
 import { seaLevel, terrainHeight } from './world.js';
 
 /** The screens the game can be in. */
@@ -141,6 +141,35 @@ function drawStrip(context, strip, camera, plane) {
   for (let y = -length / 2 + 12; y < length / 2; y += 26) context.fillRect(-1.6, y, 3.2, 13);
   context.restore();
   void camera;
+}
+
+/** The squall: a curtain of rain ahead, drawn when the aircraft is near it. */
+function drawSquall(context, plane) {
+  const severity = squallSeverity(plane.z);
+  if (severity < 0.05) return;
+  const ahead = 7400 - plane.z;
+  // The curtain hangs over the squall's middle, so it is drawn where the aircraft will meet it.
+  const x = FIELD.width / 2 + (0 - plane.x) * 1.4;
+  const y = FIELD.height * 0.44 + (120 - plane.y) * 0.5;
+  const width = FIELD.width * 0.9 * Math.min(1, severity + 0.3);
+  const rain = context.createLinearGradient(0, y - 220, 0, y + 220);
+  rain.addColorStop(0, `rgba(120, 140, 165, ${0.5 * severity})`);
+  rain.addColorStop(0.5, `rgba(80, 96, 118, ${0.72 * severity})`);
+  rain.addColorStop(1, `rgba(50, 62, 80, ${0.4 * severity})`);
+  context.fillStyle = rain;
+  context.fillRect(x - width / 2, y - 220, width, 440);
+  // The streaks of rain in it.
+  context.strokeStyle = `rgba(190, 208, 230, ${0.4 * severity})`;
+  context.lineWidth = 1;
+  for (let i = 0; i < 70; i += 1) {
+    const rx = x - width / 2 + ((i * 137) % width);
+    const ry = y - 210 + ((i * 79) % 420);
+    context.beginPath();
+    context.moveTo(rx, ry);
+    context.lineTo(rx - 7, ry + 22);
+    context.stroke();
+  }
+  void ahead;
 }
 
 /** The target rings, drawn as glowing hoops the aircraft flies through. */
@@ -435,6 +464,16 @@ function drawMission(context, mission) {
 
 /** The warnings: the stall, the gear, and the score. */
 function drawWarnings(context, plane, sortie) {
+  // The airframe's health, beside the fuel: the squall costs it, and a sortie ends when it is gone.
+  context.textAlign = 'right';
+  context.font = `13px ${MONO}`;
+  const integrity = plane.integrity ?? 1;
+  context.fillStyle = integrity < 0.4 ? PALETTE.hudBad : integrity < 0.75 ? PALETTE.hudWarn : PALETTE.muted;
+  context.fillText('AIRFRAME', FIELD.width - 40, FIELD.height - 68);
+  context.font = `bold 17px ${MONO}`;
+  context.fillStyle = integrity < 0.4 ? PALETTE.hudBad : PALETTE.hudWarn;
+  context.fillText(`${Math.round(integrity * 100)}%`, FIELD.width - 40, FIELD.height - 86);
+
   context.font = `bold 15px ${MONO}`;
   if (plane.stalled) {
     context.fillStyle = PALETTE.hudBad;
@@ -553,6 +592,7 @@ export function render(context, state) {
   drawSea(context, horizonY);
   drawTerrain(context, camera, plane);
   for (const strip of world.strips) drawStrip(context, strip, camera, plane);
+  drawSquall(context, plane);
   drawRings(context, world, plane);
   drawPlane(context, plane);
   drawCockpit(context);

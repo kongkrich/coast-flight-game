@@ -146,6 +146,12 @@ export function checkMission(sortie, plane) {
   const goal = GOALS[mission.id];
   if (goal && goal(sortie, plane)) return true;
 
+  // The squall's damage is the pressure of the sortie: fly carelessly in it and the airframe gives up.
+  if (plane.integrity <= 0.02) {
+    sortie.crashed = true;
+    sortie.crashReason = 'The airframe gave up';
+    return true;
+  }
   // The fuel and the stall are the pressure of the sortie.
   if (plane.fuel <= 0 && plane.speed < 20) {
     sortie.crashed = true;

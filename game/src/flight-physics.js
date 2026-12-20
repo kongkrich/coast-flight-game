@@ -11,18 +11,24 @@
 // Nothing is tuned to a screenshot: the aircraft flies the same way at any speed, and the numbers in
 // flight-model.js are a real aeroplane's (cruise at 60 m/s, stall at 25 m/s, 92 m/s at full throttle).
 
-import { FIELD, PLANE, STEP, THRUST_MAX, WIND, WORLD } from './flight-model.js';
+import { FIELD, PLANE, STEP, THRUST_MAX, WIND, WEATHER, WORLD } from './flight-model.js';
+import { squallSeverity } from './flight-model.js';
 import { groundHeight, seaLevel } from './world.js';
 
 /** The wind at a point: a headwind that grows along the coast and a crosswind that swings slowly. */
 export function windAt(x, z, time) {
   const swing = Math.sin((time / WIND.period) * Math.PI * 2);
   const along = Math.sin((z / 1000) * WIND.gradient);
+  // The squall lies across the coast: in it the wind is stronger and it gusts faster.
+  const squall = squallSeverity(z);
+  const gust = Math.sin((time / 7) * Math.PI * 2) * squall;
   return {
     /** The wind's push along the world, in metres per second: the headwind pushes against +z. */
-    head: -WIND.headMax * swing * along,
+    head: -WIND.headMax * swing * along * (1 + squall * 1.6) - gust * 5,
     /** The wind's push across the world, in metres per second. */
-    cross: WIND.crossMax * Math.cos((time / WIND.period) * Math.PI * 2),
+    cross: WIND.crossMax * Math.cos((time / WIND.period) * Math.PI * 2) * (1 + squall) + gust * 3,
+    /** How much squall the aircraft is in, from 0 to 1. */
+    squall,
   };
 }
 
@@ -92,6 +98,8 @@ export function createAircraft(world) {
     stalled: false,
     /** Whether the aircraft is on its wheels. */
     onGround: true,
+    /** The airframe's health, from 1 to 0. */
+    integrity: WEATHER.integrity,
     /** The ground impact, if the aircraft has just hit something. */
     crash: null,
   };
@@ -192,6 +200,13 @@ export function stepFlight(plane, controls, world, dt = STEP) {
   const turnRate = (lift / Math.max(1, weight)) * Math.sin(plane.roll);
   const rudderTurn = plane.rudder * PLANE.yawRate * Math.min(1, airspeed / 16);
   plane.heading += (turnRate + rudderTurn) * dt;
+
+  // The squall: flying fast and hard through it costs the airframe.
+  if (wind.squall > 0.15) {
+    const speedAbove = Math.max(0, plane.speed - 34);
+    const strain = (speedAbove / 60) * Math.min(1, Math.abs(plane.roll) + 0.35);
+    plane.integrity = Math.max(0, plane.integrity - WEATHER.damage * wind.squall * strain * dt);
+  }
 
   // The position: the aircraft's own motion, plus the wind's push.
   const along = plane.speed * Math.cos(plane.path);

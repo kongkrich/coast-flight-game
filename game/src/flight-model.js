@@ -117,6 +117,28 @@ export const WIND = {
   gradient: 0.7,
 };
 
+/** The weather: a band of squall that lies across the coast, its strength drawn from where it is. */
+export const WEATHER = {
+  /** How wide the squall is, in metres along the world. */
+  width: 2600,
+  /** How strong the worst of it is, as a fraction of the wind's maximum. */
+  severity: 0.75,
+  /** The damage a second in the worst of it does, as a fraction of the airframe. */
+  damage: 0.0055,
+  /** The airframe's health when the sortie starts. */
+  integrity: 1,
+};
+
+/** How strong the squall is at a distance along the world: nothing, then the worst of it, then nothing. */
+export function squallSeverity(z) {
+  const middle = 7400;
+  const d = Math.abs(z - middle) / WEATHER.width;
+  if (d >= 1) return 0;
+  // A smooth bump: the aircraft meets it gradually and the middle of it is the worst.
+  const shape = Math.cos(d * Math.PI * 0.5);
+  return shape * shape * WEATHER.severity;
+}
+
 /** The missions, in the order they are flown. */
 export const MISSIONS = [
   {
