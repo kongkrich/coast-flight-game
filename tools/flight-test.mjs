@@ -21,7 +21,7 @@ function pilot(plane, world, target) {
     gearPressed: false,
     brake: false,
   };
-  // The height: the flight path wanted, from the height error and the rate it is already changing at.
+  // The height: the flight path wanted, from the height error and the rate it is already changing.
   const heightError = (target.glide ?? target.y) - plane.y;
   if (target.path !== undefined) {
     // A flown path: the aircraft holds it, and only the heading is left to the pilot.
@@ -51,8 +51,8 @@ function pilot(plane, world, target) {
   if (target.at) {
     const dx = target.at.x - plane.x;
     const dz = target.at.z - plane.z;
-    // The bearing is to the target, led: the aircraft starts turning towards it well before it arrives.
-    // Once the aircraft is past it, it flies on and the target is behind.
+    // The bearing is to the target, led: the aircraft starts turning towards it well before it
+    // arrives. Once the aircraft is past it, it flies on and the target is behind.
     if (dz < -50) {
       // The target is behind: the aircraft turns round towards it and flies a circle back to it.
       bearing = Math.atan2(dx, dz);
@@ -63,12 +63,12 @@ function pilot(plane, world, target) {
       bearing = Math.atan2(dx * (lead / Math.max(1, dz)), lead);
     }
   }
-  // The pilot crabs into the wind, as a real pilot does: it aims the nose a little to the side of the
-  // track it wants, so the crosswind does not carry the aircraft off the line.
+  // The pilot crabs into the wind, as a real pilot does: it aims the nose a little to the side of
+  // the track it wants, so the crosswind does not carry the aircraft off the line.
   if (target.at) {
     const wind = windAt(plane.x, plane.z, plane.time);
-    // The wind pushes the aircraft towards +x, so the nose points a little towards -x to hold the line.
-    // The correction grows with how far off the line the aircraft is, so it comes back to it.
+    // The wind pushes the aircraft towards +x, so the nose points a little towards -x to hold the
+    // line. The correction grows with how far off the line the aircraft is, so it comes back to it.
     const off = plane.x - target.at.x;
     const crab = Math.asin(Math.max(-0.5, Math.min(0.5, wind.cross / Math.max(12, plane.speed))));
     bearing -= crab;
@@ -180,10 +180,8 @@ export function runFlightTest() {
   const glide = () => {
     const toGo = Math.max(0, threshold - plane.z);
     const slope = strip.height + toGo * 0.0875;
-    // Over the strip the aircraft settles onto it, so the clearance there is nothing; before it, the
-    // aircraft keeps clear of the hillside that rises to meet the strip.
-    // Before the strip the aircraft keeps clear of the hillside that rises to meet it; over the strip
-    // it comes down onto the level ground.
+    // Over the strip the aircraft settles onto it, so the clearance there is nothing; before it,
+    // the aircraft keeps clear of the hillside that rises to meet the strip.
     const beforeStrip = plane.z < strip.z - strip.length / 2;
     const over = beforeStrip ? groundHeight(plane.x, plane.z, world.strips) + 2.6 : strip.height;
     return Math.max(slope, over);

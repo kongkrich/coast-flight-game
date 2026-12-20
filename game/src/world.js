@@ -1,13 +1,13 @@
-// The world the aircraft flies over: a long coast of hills, a sea, and the strips of runway
-// scattered along it.
+// The coast she flies over: a long run of hills, the sea beside them, and runway strips cut
+// into the ground along the way.
 //
-// The terrain is a pure function of distance along the world, so it can be read at any point
-// without keeping a mesh: hills from two sine trains, a beach where the land meets the sea, and
-// a gentle rise of the sea level along the coast.
+// The terrain is a pure function of how far along the coast you are, so it can be read at any
+// point without holding a mesh in memory: hills out of two sine trains, a beach where the land
+// meets the water, and a sea that rises slowly as the coast runs on.
 
 import { WORLD } from './flight-model.js';
 
-/** A small deterministic hash, so the world is the same every time it is built. */
+/** A small deterministic hash, so the coast is the same every time it is built. */
 function hash(n) {
   let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
   x ^= x >>> 13;
@@ -16,7 +16,7 @@ function hash(n) {
   return (x >>> 0) / 4294967295;
 }
 
-/** A smooth noise in one dimension, from hashed control points. */
+/** Smooth noise in one dimension, built from hashed control points. */
 function noise(x, seed) {
   const i = Math.floor(x);
   const f = x - i;
@@ -26,20 +26,20 @@ function noise(x, seed) {
   return a + (b - a) * t;
 }
 
-/** How far inland the land stands at a distance along the world: zero at the beach, one well up
- *  the coast. It is what makes the hills come and go along the shore. */
+/** How far inland the land stands at a distance along the coast: nothing at the beach, everything
+ *  well up the shore. It is what makes the hills come and go along the way. */
 function inlandness(z) {
   return Math.max(0, Math.sin(z / 3400 + 1.2));
 }
 
-/** The height of the sea's surface, in metres, at a distance along the world. */
+/** The height of the sea's surface, in metres, at a distance along the coast. */
 export function seaLevel(z) {
   return (z / WORLD.viewDistance) * WORLD.seaSlope;
 }
 
 /**
- * The height of the land, in metres, at a distance along the world. The land runs beside the sea:
- * it is the sea's level plus the hills, and it drops to nothing where the coast is.
+ * The height of the land, in metres, at a distance along the coast. The land runs beside the
+ * sea: it is the sea's level plus the hills, and it drops away to nothing where the coast is.
  */
 export function terrainHeight(z) {
   const base = seaLevel(z);
@@ -50,7 +50,7 @@ export function terrainHeight(z) {
   return base + (hills + fine + ridge) * inland * 1.4;
 }
 
-/** The runway strips, placed along the world at fixed distances. */
+/** The runway strips, set along the coast at fixed distances. */
 export function buildRunways() {
   const strips = [];
   const spacing = 5200;
@@ -61,7 +61,7 @@ export function buildRunways() {
       id: i,
       z,
       height,
-      /** The strip runs along the world, so the aircraft lands heading along it. */
+      /** The strip lies along the coast, so the aircraft lands heading down it. */
       heading: 0,
       length: 1400,
       width: 45,
@@ -74,8 +74,8 @@ export function buildRunways() {
 export function groundHeight(x, z, strips) {
   let height = terrainHeight(z);
   for (const strip of strips) {
-    // The shelf runs the length of the strip and a good way beyond each end, so an aircraft on final
-    // has level ground under it before it reaches the threshold.
+    // The shelf runs the length of the strip and a good way beyond each end, so an aircraft on
+    // final has level ground under it before it ever reaches the threshold.
     const reach = strip.length / 2 + 1600;
     if (Math.abs(z - strip.z) < reach) {
       const edge = Math.abs(z - strip.z) - strip.length / 2;
@@ -86,7 +86,7 @@ export function groundHeight(x, z, strips) {
   return height;
 }
 
-/** The beacons and target rings of the circuit mission. */
+/** The target rings of the ring sortie. */
 export function buildRings(strips) {
   const rings = [];
   const base = strips[0] ? strips[0].z : 900;
@@ -96,10 +96,10 @@ export function buildRings(strips) {
     rings.push({
       id: i,
       z,
-      // The rings are near the flight path, so a pilot can line up on them: a small sideways offset
-      // and a height that descends gently with the terrain.
+      // The rings sit near the flight path, so a pilot can line up on them: a small sideways
+      // offset, and a height that comes gently down with the ground.
       x: Math.sin(i * 2.1) * 60,
-      // The rings sit between the ground and the cruise height, so they are reachable on the way out.
+      // The rings hang between the ground and the cruise height, so they are on the way out.
       y: Math.max(terrainHeight(z) + 90, seaLevel(z) + 150),
       radius: 120,
       passed: false,
@@ -108,13 +108,13 @@ export function buildRings(strips) {
   return rings;
 }
 
-/** The whole world, built once. */
+/** The whole coast, built once. */
 export function createWorld() {
   const strips = buildRunways();
   return {
     strips,
     rings: buildRings(strips),
-    /** The aircraft's starting place: on the first strip, at the west end, at a slow taxi speed. */
+    /** Where she starts: on the first strip, at its west end, at a slow taxi speed. */
     startZ: strips[0].z - strips[0].length * 0.3,
     startX: 0,
     startY: strips[0].height,

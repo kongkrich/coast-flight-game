@@ -1,18 +1,17 @@
-// The flying itself: lift, drag, thrust, the stall, the gear, and the fuel.
+// The flying itself: lift, drag, thrust, the stall, the gear and the fuel.
 //
-// The model is the standard two-degree-of-freedom point-mass model, so it is stable and it behaves
-// like an aeroplane rather than like a number that happened to come out of a spreadsheet:
+// The model is the standard two-degree-of-freedom point-mass model. It is stable, and it behaves
+// like an aeroplane rather than like a number that fell out of a spreadsheet:
 //
 //   the speed follows the thrust less the drag;
 //   the flight path angle follows the lift along the path less the weight along the path;
-//   the pitch attitude is what the pilot commands through the elevator, and the angle of attack is
-//   the difference between the attitude and the flight path.
+//   the pitch attitude is what the pilot asks for through the elevator, and the angle of attack is
+//   the difference between that attitude and the flight path.
 //
-// Nothing is tuned to a screenshot: the aircraft flies the same way at any speed, and the numbers in
-// flight-model.js are a real aeroplane's (cruise at 60 m/s, stall at 25 m/s, 92 m/s at full throttle).
+// Nothing here is tuned to a screenshot: she flies the same way at any speed, and the figures in
+// flight-model.js are a real aeroplane's (cruise at 60 m/s, stall at 25 m/s, 92 m/s flat out).
 
-import { FIELD, PLANE, STEP, THRUST_MAX, WIND, WEATHER, WORLD } from './flight-model.js';
-import { squallSeverity } from './flight-model.js';
+import { FIELD, PLANE, STEP, THRUST_MAX, WIND, WEATHER, WORLD, squallSeverity } from './flight-model.js';
 import { groundHeight, seaLevel } from './world.js';
 
 /** The wind at a point: a headwind that grows along the coast and a crosswind that swings slowly. */
@@ -23,9 +22,9 @@ export function windAt(x, z, time) {
   const squall = squallSeverity(z);
   const gust = Math.sin((time / 7) * Math.PI * 2) * squall;
   return {
-    /** The wind's push along the world, in metres per second: the headwind pushes against +z. */
+    /** The wind's push along the coast, in metres per second: the headwind pushes against +z. */
     head: -WIND.headMax * swing * along * (1 + squall * 1.6) - gust * 5,
-    /** The wind's push across the world, in metres per second. */
+    /** The wind's push across the coast, in metres per second. */
     cross: WIND.crossMax * Math.cos((time / WIND.period) * Math.PI * 2) * (1 + squall) + gust * 3,
     /** How much squall the aircraft is in, from 0 to 1. */
     squall,
@@ -51,34 +50,34 @@ function dragCoefficient(alpha) {
 
 /** A control moving towards what the pilot is asking for, and springing back when released. */
 function approach(current, wanted, rate, min, max, dt) {
-  const step = rate * dt;
-  if (wanted > current) return Math.min(max, current + step);
-  if (wanted < current) return Math.max(min, current - step);
+  const travel = rate * dt;
+  if (wanted > current) return Math.min(max, current + travel);
+  if (wanted < current) return Math.max(min, current - travel);
   return current;
 }
 
-/** The aircraft, in its own state. */
+/** The aeroplane, in her own state. */
 export function createAircraft(world) {
   return {
-    /** The position along the world, in metres. */
+    /** How far along the coast she is, in metres. */
     z: world.startZ,
-    /** The height above the sea, in metres. */
+    /** How high above the sea she is, in metres. */
     y: world.startY,
-    /** The sideways offset from the centre of the world, in metres. */
+    /** How far off the middle of the coast she is, in metres. */
     x: world.startX,
-    /** The heading, in radians: 0 is along the world, positive is to the right. */
+    /** Which way she points, in radians: 0 is along the coast, positive is to the right. */
     heading: world.startHeading,
-    /** The pitch attitude, in radians: positive is nose up. */
+    /** Her pitch attitude, in radians: positive is nose up. */
     pitch: 0,
-    /** The flight path angle, in radians: positive is climbing. */
+    /** Her flight path angle, in radians: positive is climbing. */
     path: 0,
-    /** The roll, in radians: positive is right wing down. */
+    /** Her bank, in radians: positive is right wing down. */
     roll: 0,
-    /** The speed along the flight path, in metres per second. */
+    /** Her speed along the flight path, in metres per second. */
     speed: 0,
-    /** The rate of climb, in metres per second. */
+    /** Her rate of climb, in metres per second. */
     climb: 0,
-    /** The hours flown, which the wind swings with. */
+    /** The hours she has flown, which the wind swings with. */
     time: 0,
     /** The elevator, from -1 (nose down) to 1 (nose up). */
     elevator: 0,
@@ -90,33 +89,33 @@ export function createAircraft(world) {
     throttle: 0,
     /** Whether the landing gear is down. */
     gear: false,
-    /** The fuel left, in kilograms. */
+    /** The fuel she has left, in kilograms. */
     fuel: PLANE.fuelStart,
     /** Whether the engine is running. */
     engine: true,
     /** True while the wing is stalled. */
     stalled: false,
-    /** Whether the aircraft is on its wheels. */
+    /** Whether she is on her wheels. */
     onGround: true,
     /** The airframe's health, from 1 to 0. */
     integrity: WEATHER.integrity,
-    /** The ground impact, if the aircraft has just hit something. */
+    /** The ground impact, if she has just hit something. */
     crash: null,
   };
 }
 
-/** The pilot's hands, read by the flight model: the keys that are held this step. */
+/** The pilot's hands, as the flight model reads them: the keys held this step. */
 function readControls(plane, controls, dt) {
-  const held = (control) => (control ? PLANE.controlRate : PLANE.controlReturn);
-  plane.elevator = approach(plane.elevator, controls.pitch, held(controls.pitch), PLANE.elevatorMin, PLANE.elevatorMax, dt);
-  plane.aileron = approach(plane.aileron, controls.roll, held(controls.roll), -1, 1, dt);
-  plane.rudder = approach(plane.rudder, controls.yaw, held(controls.yaw), -1, 1, dt);
+  const rateFor = (held) => (held ? PLANE.controlRate : PLANE.controlReturn);
+  plane.elevator = approach(plane.elevator, controls.pitch, rateFor(controls.pitch), PLANE.elevatorMin, PLANE.elevatorMax, dt);
+  plane.aileron = approach(plane.aileron, controls.roll, rateFor(controls.roll), -1, 1, dt);
+  plane.rudder = approach(plane.rudder, controls.yaw, rateFor(controls.yaw), -1, 1, dt);
   if (controls.throttleUp) plane.throttle = Math.min(PLANE.throttleMax, plane.throttle + PLANE.throttleRate * dt);
   if (controls.throttleDown) plane.throttle = Math.max(PLANE.throttleMin, plane.throttle - PLANE.throttleRate * dt);
   if (controls.gearPressed) plane.gear = !plane.gear;
 }
 
-/** The engine: the thrust it makes now, and the fuel it has left after it. */
+/** The engine: the thrust she makes now, and the fuel she has left afterwards. */
 function runEngine(plane, dt) {
   const running = plane.engine && plane.fuel > 0;
   const thrust = running ? plane.throttle * THRUST_MAX : 0;
@@ -127,7 +126,7 @@ function runEngine(plane, dt) {
   return thrust;
 }
 
-/** The ground the aircraft is over: the land, or the sea if the land is below it. */
+/** The ground under her: the land, or the sea if the land lies below her. */
 function groundUnder(plane, world) {
   return Math.max(seaLevel(plane.z), groundHeight(plane.x, plane.z, world.strips));
 }
@@ -150,20 +149,21 @@ export function stepFlight(plane, controls, world, dt = STEP) {
   const weight = PLANE.mass * PLANE.gravity;
 
   if (onGround) {
-    // Whether the aircraft was already on the ground: one that was flying has just arrived.
+    // Whether she was already on the ground: one that was flying has just arrived.
     return stepOnGround(plane, controls, world, ground, thrust, dt, !wasOnGround);
   }
 
-  // The wind at the aircraft: a headwind that grows along the coast and a crosswind that swings slowly.
+  // The wind at the aircraft: a headwind that grows along the coast and a crosswind that swings.
   const wind = windAt(plane.x, plane.z, plane.time);
-  // The wind's push, in world axes: along the world and across it.
+  // The wind's push, in the world's own axes: along the coast and across it.
   const windZ = wind.head;
   const windX = wind.cross;
-  // The airspeed is the speed through the air: the ground speed less the wind's push along the nose.
+  // The airspeed is the speed through the air: the ground speed less the wind's push along the
+  // nose.
   const alongWind = windZ * Math.cos(plane.heading) + windX * Math.sin(plane.heading);
   const airspeed = Math.max(0.1, plane.speed - alongWind);
 
-  // In the air: the angle of attack is the attitude minus the flight path.
+  // In the air: the angle of attack is the attitude less the flight path.
   const alpha = plane.pitch - plane.path;
   plane.stalled = airspeed < PLANE.stallSpeed || Math.abs(alpha) > PLANE.stallAngle;
 
@@ -185,18 +185,18 @@ export function stepFlight(plane, controls, world, dt = STEP) {
   // The climb rate follows from the flight path.
   plane.climb = plane.speed * Math.sin(plane.path);
 
-  // The pitch attitude: the elevator's command, at a rate the pilot can manage.
+  // The pitch attitude: what the elevator asks for, at a rate the pilot can manage.
   const authority = PLANE.pitchRate + (PLANE.pitchRateFast - PLANE.pitchRate) * Math.min(1, airspeed / PLANE.maxSpeed);
   const wantedPitch = PLANE.trimAlpha + plane.elevator * authority * PLANE.pitchTrim;
-  const pitchRate = (wantedPitch - plane.pitch) * 2.6;
-  plane.pitch += pitchRate * dt;
+  const attitudeRate = (wantedPitch - plane.pitch) * 2.6;
+  plane.pitch += attitudeRate * dt;
 
   // The roll: the ailerons, with the wing's own spiral stability pulling it level.
   const rollAuthority = PLANE.rollRate * Math.min(1, airspeed / 20);
   plane.roll += (plane.aileron * rollAuthority - plane.roll * 3.2) * dt;
 
-  // The yaw: the rudder, and the bank. A banked aircraft turns because the lift's horizontal component
-  // turns it: the rate of turn is the lift divided by the weight, times the sine of the bank.
+  // The yaw: the rudder, and the bank. A banked aircraft turns because the lift's horizontal
+  // component turns it: the rate of turn is the lift over the weight, times the sine of the bank.
   const turnRate = (lift / Math.max(1, weight)) * Math.sin(plane.roll);
   const rudderTurn = plane.rudder * PLANE.yawRate * Math.min(1, airspeed / 16);
   plane.heading += (turnRate + rudderTurn) * dt;
@@ -208,13 +208,13 @@ export function stepFlight(plane, controls, world, dt = STEP) {
     plane.integrity = Math.max(0, plane.integrity - WEATHER.damage * wind.squall * strain * dt);
   }
 
-  // The position: the aircraft's own motion, plus the wind's push.
+  // The position: her own motion, plus the wind's push.
   const along = plane.speed * Math.cos(plane.path);
   plane.z += (along * Math.cos(plane.heading) + windZ) * dt;
   plane.x += (along * Math.sin(plane.heading) + windX) * dt;
   plane.y += plane.climb * dt;
 
-  // The ground: the aircraft must not go below the terrain or the sea.
+  // The ground: she must not go below the terrain or the sea.
   if (plane.y <= ground) {
     plane.y = ground;
     plane.onGround = true;
@@ -224,21 +224,21 @@ export function stepFlight(plane, controls, world, dt = STEP) {
   return null;
 }
 
-/** The aircraft on its wheels: rolling along, and rotating for take-off. */
+/** The aircraft on her wheels: rolling along, and rotating for take-off. */
 function stepOnGround(plane, controls, world, ground, thrust, dt, arriving) {
   const sink = -plane.climb;
   const onStrip = world.strips.some((strip) => Math.abs(plane.z - strip.z) < strip.length / 2 && Math.abs(plane.x) < strip.width);
 
   if (arriving) {
-    // The aircraft has just touched down. A landing is good when it is on the strip, with the gear
-    // down, slow, level and not sinking fast.
+    // She has just touched down. A landing is good when it is on the strip, with the gear down,
+    // slow, level and not sinking fast.
     if (plane.gear && onStrip && sink < 4.5 && plane.speed < PLANE.stallSpeed * 1.9 && Math.abs(plane.pitch) < 0.18) {
       plane.y = ground;
       plane.path = 0;
       plane.climb = 0;
       plane.pitch = 0;
       plane.onGround = true;
-      // The brakes: the aircraft slows on the strip and stops.
+      // The brakes: she slows on the strip and stops.
       plane.speed = Math.max(0, plane.speed - (controls.brake ? 40 : 22) * dt);
       return null;
     }
@@ -268,12 +268,12 @@ function stepOnGround(plane, controls, world, ground, thrust, dt, arriving) {
   plane.pitch = Math.max(0, Math.min(0.3, plane.pitch + rotation * dt - 0.3 * dt));
 
   if (plane.speed < PLANE.stallSpeed * 1.4 && Math.abs(plane.heading) < 0.35 && onStrip) {
-    // Rolling: the wheels carry the weight and the throttle pushes the aircraft along.
+    // Rolling: the wheels carry the weight and the throttle pushes her along.
     plane.speed += (thrust * 0.75 / PLANE.mass) * dt;
     plane.speed = Math.max(0, plane.speed - 0.5 * dt);
     plane.z += plane.speed * dt;
     if (plane.pitch > 0.07 && plane.speed > PLANE.stallSpeed * 1.2) {
-      // The nose is up and the aircraft is flying: leave the ground.
+      // The nose is up and she is flying: leave the ground.
       plane.y = ground + 0.15;
       plane.onGround = false;
       plane.path = Math.max(0.02, plane.pitch - PLANE.trimAlpha);
@@ -291,17 +291,17 @@ function stepOnGround(plane, controls, world, ground, thrust, dt, arriving) {
   return plane.crash;
 }
 
-/** The speed the aircraft would settle at in level flight at a given throttle, in metres per second. */
+/** The speed she would settle at in level flight at a given throttle, in metres per second. */
 export function trimSpeed(throttle) {
   const thrust = throttle * THRUST_MAX;
   const v2 = (2 * thrust) / (PLANE.density * PLANE.wingArea * PLANE.dragConstant);
   return Math.sqrt(Math.max(0, v2));
 }
 
-/** How far the aircraft is from the strip it is heading for, in metres. */
+/** How far she is from the strip she is heading for, in metres. */
 export function distanceToStrip(plane, strip) {
   return Math.hypot(plane.z - strip.z, plane.x);
 }
 
-/** The world bounds the aircraft is kept inside. */
+/** The world she is kept inside. */
 export const BOUNDS = { halfWidth: FIELD.width * 6, minZ: -2000, maxZ: WORLD.viewDistance * 4 };

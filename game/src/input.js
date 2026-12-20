@@ -1,6 +1,6 @@
 // The pilot's hands: the keyboard and the mouse.
 //
-// Keyboard flies the aircraft (pitch, roll, yaw, throttle, gear, brakes). The mouse holds the
+// The keyboard flies the aircraft (pitch, roll, yaw, throttle, gear, brakes). The mouse holds the
 // camera's look-around, and it never takes the controls away from the keyboard.
 
 /** What each key does. The names are the actions the flight model reads. */
@@ -47,9 +47,11 @@ export function createControls() {
 
 /** Wire the browser's keyboard and mouse to a controls object. */
 export function bindInput(controls, canvas, onKey) {
+  // The keys held down right now, by action rather than by key code.
   const held = new Set();
 
-  const update = () => {
+  /** Turn the held keys into the control positions the flight model reads. */
+  const apply = () => {
     const pitchUp = held.has('pitch');
     const pitchDown = held.has('negPitch');
     const rollLeft = held.has('roll');
@@ -62,10 +64,11 @@ export function bindInput(controls, canvas, onKey) {
     controls.brake = held.has('brake');
   };
 
+  /** A key going down: either it flies the aircraft, or the game wants it for a screen change. */
   const onKeyDown = (event) => {
     const action = KEY_MAP[event.code];
     if (!action) {
-      // A key the flight does not use: the game may still want it, for a screen change.
+      // A key the flight does not use: the game may still want it.
       if (onKey) onKey(event.code, event);
       return;
     }
@@ -77,32 +80,34 @@ export function bindInput(controls, canvas, onKey) {
       return;
     }
     held.add(action);
-    update();
+    apply();
   };
 
+  /** A key coming up: the control it drove goes back towards neutral. */
   const onKeyUp = (event) => {
     const action = KEY_MAP[event.code];
     if (!action) return;
     event.preventDefault();
     held.delete(action);
-    update();
+    apply();
   };
 
+  /** The mouse moving: a glance around, not a camera on a string. */
   const onMouseMove = (event) => {
     const rect = canvas.getBoundingClientRect();
     controls.mouseX = event.clientX - rect.left;
     controls.mouseY = event.clientY - rect.top;
-    // The look follows the mouse, but only a little: it is a glance, not a camera on a string.
+    // The look follows the mouse, but only a little.
     const nx = (controls.mouseX / rect.width) * 2 - 1;
     const ny = (controls.mouseY / rect.height) * 2 - 1;
     controls.lookYaw = nx * 0.42;
     controls.lookPitch = -ny * 0.26;
   };
 
+  /** The window lost the focus: let go of every key, or the aircraft flies on by itself. */
   const onBlur = () => {
-    // The window lost the focus: let go of every key, or the aircraft flies on by itself.
     held.clear();
-    update();
+    apply();
   };
 
   window.addEventListener('keydown', onKeyDown);

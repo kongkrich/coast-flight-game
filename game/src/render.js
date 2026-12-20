@@ -4,7 +4,7 @@
 // instruments on the glass. Everything is drawn with plain canvas calls, so the game needs no
 // library and no image files at all.
 
-import { FIELD, FONT, MONO, PALETTE, PLANE, squallSeverity} from './flight-model.js';
+import { FIELD, FONT, MONO, PALETTE, PLANE, squallSeverity } from './flight-model.js';
 import { seaLevel, terrainHeight } from './world.js';
 
 /** The screens the game can be in. */
@@ -24,7 +24,7 @@ const HUD_TAPE = 'rgba(126, 240, 176, 0.35)';
 const HUD_GHOST = 'rgba(126, 240, 176, 0.14)';
 const HUD_EDGE = 'rgba(126, 240, 176, 0.45)';
 
-/** How the world is drawn behind the aircraft. */
+/** The sky above the horizon: dark at the top, warm at the bottom. */
 function drawSky(context, horizonY) {
   const sky = context.createLinearGradient(0, 0, 0, horizonY);
   sky.addColorStop(0, PALETTE.skyTop);
@@ -51,7 +51,7 @@ function drawSun(context, horizonY, camera) {
 }
 
 /** A distant range of hills, drawn as a silhouette that slides with the camera's heading. */
-function drawFarRange(context, horizonY, camera, offset) {
+function drawFarRange(context, horizonY, offset) {
   context.fillStyle = PALETTE.hillFar;
   context.beginPath();
   context.moveTo(0, horizonY + 2);
@@ -79,7 +79,7 @@ function drawSea(context, horizonY) {
  * The terrain, drawn as a strip of bands from the far end of the view to the near one. Each band
  * is a row of the landscape at a distance, so the hills have depth rather than being a flat edge.
  */
-function drawTerrain(context, camera, plane) {
+function drawTerrain(context, plane) {
   const bands = 46;
   const near = 260;
   const far = 5200;
@@ -116,11 +116,10 @@ function drawTerrain(context, camera, plane) {
     context.closePath();
     context.fill();
   }
-  void camera;
 }
 
 /** The runway strip, drawn as a long grey band with a dashed centreline and threshold marks. */
-function drawStrip(context, strip, camera, plane) {
+function drawStrip(context, strip, plane) {
   const near = Math.abs(strip.z - plane.z);
   if (near > 3200) return;
   const scale = 3200 / Math.max(120, near);
@@ -140,14 +139,12 @@ function drawStrip(context, strip, camera, plane) {
   context.fillStyle = 'rgba(240, 236, 220, 0.75)';
   for (let y = -length / 2 + 12; y < length / 2; y += 26) context.fillRect(-1.6, y, 3.2, 13);
   context.restore();
-  void camera;
 }
 
 /** The squall: a curtain of rain ahead, drawn when the aircraft is near it. */
 function drawSquall(context, plane) {
   const severity = squallSeverity(plane.z);
   if (severity < 0.05) return;
-  const ahead = 7400 - plane.z;
   // The curtain hangs over the squall's middle, so it is drawn where the aircraft will meet it.
   const x = FIELD.width / 2 + (0 - plane.x) * 1.4;
   const y = FIELD.height * 0.44 + (120 - plane.y) * 0.5;
@@ -169,7 +166,6 @@ function drawSquall(context, plane) {
     context.lineTo(rx - 7, ry + 22);
     context.stroke();
   }
-  void ahead;
 }
 
 /** The target rings, drawn as glowing hoops the aircraft flies through. */
@@ -588,10 +584,10 @@ export function render(context, state) {
   const horizonY = FIELD.height * (0.40 + look * 0.4);
   drawSky(context, horizonY);
   drawSun(context, horizonY, camera);
-  drawFarRange(context, horizonY, camera, plane.z * 1.6);
+  drawFarRange(context, horizonY, plane.z * 1.6);
   drawSea(context, horizonY);
-  drawTerrain(context, camera, plane);
-  for (const strip of world.strips) drawStrip(context, strip, camera, plane);
+  drawTerrain(context, plane);
+  for (const strip of world.strips) drawStrip(context, strip, plane);
   drawSquall(context, plane);
   drawRings(context, world, plane);
   drawPlane(context, plane);

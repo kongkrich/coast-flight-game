@@ -18,6 +18,36 @@ const BEST_KEY = 'coast-flight.best';
 /** How many missions make up a sortie. */
 const MISSION_COUNT = 4;
 
+/** Put the aircraft back where a sortie starts: on the strip, cold and still. */
+function resetAircraft(plane, world) {
+  plane.z = world.startZ;
+  plane.x = world.startX;
+  plane.y = world.startY + 1.2;
+  plane.heading = world.startHeading;
+  plane.pitch = 0;
+  plane.roll = 0;
+  plane.speed = 0;
+  plane.climb = 0;
+  plane.elevator = 0;
+  plane.aileron = 0;
+  plane.rudder = 0;
+  plane.throttle = 0;
+  plane.gear = false;
+  plane.fuel = PLANE.fuelStart;
+  plane.engine = true;
+  plane.stalled = false;
+  plane.crash = null;
+  plane.onGround = false;
+}
+
+/** Put the sortie's own record back: nothing flown, nothing scored. */
+function resetSortie(sortie) {
+  sortie.mission = 0;
+  sortie.completed = 0;
+  sortie.totalTime = 0;
+  sortie.log = [];
+}
+
 /** The game itself. */
 export function createGame(canvas) {
   const context = canvas.getContext('2d');
@@ -41,24 +71,7 @@ export function createGame(canvas) {
 
   /** Put the aircraft back on the strip and begin the next mission. */
   const restart = () => {
-    plane.z = world.startZ;
-    plane.x = world.startX;
-    plane.y = world.startY + 1.2;
-    plane.heading = world.startHeading;
-    plane.pitch = 0;
-    plane.roll = 0;
-    plane.speed = 0;
-    plane.climb = 0;
-    plane.elevator = 0;
-    plane.aileron = 0;
-    plane.rudder = 0;
-    plane.throttle = 0;
-    plane.gear = false;
-    plane.fuel = PLANE.fuelStart;
-    plane.engine = true;
-    plane.stalled = false;
-    plane.crash = null;
-    plane.onGround = false;
+    resetAircraft(plane, world);
     for (const ring of world.rings) ring.passed = false;
     sortie.phase = 'briefing';
     sortie.crashed = false;
@@ -69,6 +82,8 @@ export function createGame(canvas) {
   /** One simulation step. */
   const step = () => {
     if (screen !== SCREEN_PLAY) return;
+
+    // The flight first: it may end the sortie outright.
     const outcome = stepFlight(plane, controls, world, STEP);
     if (outcome) {
       sortie.crashed = true;
@@ -76,11 +91,15 @@ export function createGame(canvas) {
       screen = SCREEN_OVER;
       return;
     }
-    if (!checkMission(sortie, plane)) return;
+
+    // Then the mission: it may say the mission is done, or the sortie is over.
+    const missionDone = checkMission(sortie, plane);
     if (sortie.crashed) {
       screen = SCREEN_OVER;
       return;
     }
+    if (!missionDone) return;
+
     sortie.completed += 1;
     sortie.score = sortieScore(sortie, plane);
     if (sortie.completed >= MISSION_COUNT) {
@@ -92,22 +111,23 @@ export function createGame(canvas) {
     screen = SCREEN_BRIEF;
   };
 
-  /** The frame: draw everything, and run the simulation for the time that has passed. */
-  const frame = (now) => {
-    if (!running) return;
-    schedule();
-    const seconds = last === 0 ? 0 : (now - last) / 1000;
-    last = now;
+  /** Run the simulation for the time that has passed, in whole steps. */
+  const advance = (seconds) => {
     accumulator += Math.min(0.25, seconds);
     while (accumulator >= STEP) {
       accumulator -= STEP;
       step();
     }
+  };
+
+  /** Draw the frame, and keep the best score up to date. */
+  const draw = () => {
     camera.yaw = controls.lookYaw;
     camera.pitch = controls.lookPitch;
     camera.lookYaw = controls.lookYaw;
     camera.lookPitch = controls.lookPitch;
     sortie.score = sortieScore(sortie, plane);
+
     render(context, {
       plane,
       world,
@@ -117,6 +137,7 @@ export function createGame(canvas) {
       best,
       camera,
     });
+
     if (screen === SCREEN_OVER && sortie.score > best) {
       best = sortie.score;
       try {
@@ -125,6 +146,16 @@ export function createGame(canvas) {
         /* the browser may refuse; the run still stands */
       }
     }
+  };
+
+  /** The frame: run the simulation for the time that has passed, then draw. */
+  const frame = (now) => {
+    if (!running) return;
+    schedule();
+    const seconds = last === 0 ? 0 : (now - last) / 1000;
+    last = now;
+    advance(seconds);
+    draw();
   };
 
   // The next frame: the browser's own when it runs it, and a timer when it does not (a hidden page,
@@ -146,6 +177,7 @@ export function createGame(canvas) {
     }, 16);
   };
 
+  /** A key pressed: it moves the game from one screen to the next. */
   const onKey = (code) => {
     if (screen === SCREEN_TITLE) {
       restart();
@@ -156,10 +188,7 @@ export function createGame(canvas) {
       return;
     }
     if (screen === SCREEN_OVER) {
-      sortie.mission = 0;
-      sortie.completed = 0;
-      sortie.totalTime = 0;
-      sortie.log = [];
+      resetSortie(sortie);
       restart();
       return;
     }

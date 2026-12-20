@@ -1,27 +1,27 @@
-// The missions: what the aircraft is being asked to do, and whether it did it.
+// The sorties: what the aircraft is being asked to do, and whether she did it.
 //
-// Each mission has a goal the pilot can see in the world (a height, a set of rings, a circuit) and
-// a check that reads the aircraft's own state. A mission ends when its goal is met or when the
-// sortie goes wrong.
+// Each sortie has a goal the pilot can see out in the world (a height, a set of rings, a circuit)
+// and a check that reads the aircraft's own state. A sortie ends when its goal is met, or when
+// the whole thing goes wrong.
 
 import { MISSIONS, PLANE } from './flight-model.js';
 
-/** How long a mission may run before the sortie is called off, in seconds. */
+/** How long a sortie may run before it is called off, in seconds. */
 const MISSION_LIMIT = 420;
 
-/** The sortie: the aircraft, the mission, and everything the mission has recorded. */
+/** The sortie: the aircraft, the mission, and everything the mission has written down. */
 export function createSortie(world) {
   return {
     world,
-    /** The index of the mission being flown. */
+    /** Which mission is being flown. */
     mission: 0,
     /** How the sortie is going: 'briefing', 'flying' or 'done'. */
     phase: 'briefing',
-    /** The seconds flown so far in this mission. */
+    /** The seconds flown in this mission. */
     time: 0,
     /** The seconds the whole sortie has taken. */
     totalTime: 0,
-    /** The number of missions completed. */
+    /** The missions finished. */
     completed: 0,
     /** Whether the sortie ended in a crash. */
     crashed: false,
@@ -29,20 +29,20 @@ export function createSortie(world) {
     crashReason: '',
     /** The score the sortie has earned. */
     score: 0,
-    /** The best height reached in this mission. */
+    /** The highest she has been in this mission. */
     peakHeight: 0,
-    /** The rings passed, by their id. */
+    /** The rings taken, by their count. */
     ringsPassed: 0,
     /** Whether the circuit's beacon has been reached. */
     beaconReached: false,
-    /** The furthest point along the world reached. */
+    /** The furthest point along the coast reached. */
     furthestZ: 0,
-    /** The mission log: one line per event worth showing. */
+    /** The log: one line per event worth showing. */
     log: [],
   };
 }
 
-/** Write a line to the sortie's log, keeping the last few. */
+/** Write a line to the sortie's log, keeping only the last few. */
 function note(sortie, text) {
   sortie.log.push(text);
   if (sortie.log.length > 4) sortie.log.shift();
@@ -63,7 +63,7 @@ export function currentMission(sortie) {
   return MISSIONS[sortie.mission];
 }
 
-/** The departure: the aircraft is up and holding height over the coast. */
+/** The departure: she is up and holding her height over the coast. */
 function departureDone(sortie, plane) {
   if (plane.y > 300 && plane.speed > 25) {
     note(sortie, 'Departure complete: through 300 m.');
@@ -72,7 +72,7 @@ function departureDone(sortie, plane) {
   return false;
 }
 
-/** The rings: the aircraft is through all three of them. */
+/** The rings: she is through all three of them. */
 function ringsDone(sortie, plane) {
   const rings = sortie.world.rings;
   for (let i = 0; i < rings.length; i += 1) {
@@ -81,7 +81,7 @@ function ringsDone(sortie, plane) {
     const dz = plane.z - ring.z;
     const dx = plane.x - ring.x;
     const dy = plane.y - ring.y;
-    // The aircraft is through the ring when it crosses the ring's plane near its centre.
+    // She is through the ring when she crosses the ring's plane near its centre.
     const across = Math.hypot(dx, dy * 1.3);
     if (Math.abs(dz) < ring.radius * 0.8 && across < ring.radius) {
       ring.passed = true;
@@ -96,7 +96,7 @@ function ringsDone(sortie, plane) {
   return false;
 }
 
-/** The circuit: past the beacon, then back over the strip it came from. */
+/** The circuit: past the beacon, then back over the strip she came from. */
 function circuitDone(sortie, plane) {
   const strips = sortie.world.strips;
   const first = strips[0];
@@ -115,7 +115,7 @@ function circuitDone(sortie, plane) {
   return false;
 }
 
-/** The landing: the aircraft is on the ground, on its wheels. */
+/** The landing: she is on the ground, on her wheels. */
 function landingDone(sortie, plane) {
   if (plane.onGround) {
     note(sortie, 'Landed. Wheels down, on the strip.');
@@ -146,7 +146,8 @@ export function checkMission(sortie, plane) {
   const goal = GOALS[mission.id];
   if (goal && goal(sortie, plane)) return true;
 
-  // The squall's damage is the pressure of the sortie: fly carelessly in it and the airframe gives up.
+  // The squall's damage is the pressure of the sortie: fly carelessly in it and the airframe
+  // gives up.
   if (plane.integrity <= 0.02) {
     sortie.crashed = true;
     sortie.crashReason = 'The airframe gave up';
@@ -177,5 +178,5 @@ export function sortieScore(sortie, plane) {
   return score;
 }
 
-/** The best speed the aircraft can settle at, for the HUD's speed tape. */
+/** The best speed she can settle at, for the HUD's speed tape. */
 export const VNE = PLANE.maxSpeed;

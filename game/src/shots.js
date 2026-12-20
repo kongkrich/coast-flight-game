@@ -2,12 +2,12 @@
 //
 // Each scene plays the real rules forward from a fresh sortie, steered by an autopilot that flies
 // the way a careful pilot would: it holds the nose on the target height, keeps the speed near the
-// trim speed for the throttle, turns towards the next target with a lead, and puts the gear down and
-// the throttle back for the landing. The frame is then what a short flight really looks like, and the
-// same seed always gives the same frame.
+// trim speed for the throttle, turns towards the next target with a lead, and puts the gear down
+// and the throttle back for the landing. The frame is then what a short flight really looks like,
+// and the same seed always gives the same frame.
 //
-// The autopilot is the same one the flight test uses, so a screenshot always shows a flight the model
-// can actually fly.
+// The autopilot is the same one the flight test uses, so a screenshot always shows a flight the
+// model can actually fly.
 
 import { FIELD, MISSIONS, PLANE } from './flight-model.js';
 import { createAircraft, stepFlight, trimSpeed } from './flight-physics.js';
@@ -56,12 +56,12 @@ function bearingTo(target, plane) {
 }
 
 /**
- * The pilot: hold a height, hold a speed and fly at a bearing. It is the same pilot the flight test
- * uses, so what the screenshots show is a flight the model really flies.
+ * The pilot: hold a height, hold a speed and fly at a bearing. It is the same pilot the flight
+ * test uses, so what the screenshots show is a flight the model really flies.
  */
 function pilot(plane, world, target) {
   const controls = blankControls();
-  // The height: the climb rate wanted, from the height error and the rate it is already changing at.
+  // The height: the climb rate wanted, from the height error and the rate it is already changing.
   const heightError = (target.glide ?? target.y) - plane.y;
   const wantClimb = Math.max(-8, Math.min(9, heightError * 0.55 - plane.climb * 0.06));
   const wantPath = Math.asin(Math.max(-0.3, Math.min(0.3, wantClimb / Math.max(16, plane.speed))));
@@ -156,7 +156,7 @@ export function stageShot(name, world, plane, sortie) {
     sortie.mission = 1;
     const ring = world.rings[0];
     fly(sortie, plane, world, 6, { y: world.strips[0].height + 4, speed: 30 }, () => {});
-    // The take-off roll and rotation.
+    // The take-off roll and the rotation.
     const roll = blankControls();
     roll.throttleUp = true;
     for (let i = 0; i < 40 * 60 && !plane.crash; i += 1) {
