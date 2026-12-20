@@ -1,5 +1,9 @@
 # Coast Flight
 
+![make.fun](https://make.fun/badge/best-flight-game-20261220-1200.svg)
+![rank](https://make.fun/badge/best-flight-game-20261220-1200/kongkrich/coast-flight-game/rank.svg)
+![reward](https://make.fun/badge/best-flight-game-20261220-1200/kongkrich/coast-flight-game/reward.svg)
+
 A flight game over a coast of hills and water, built for the [make.fun](https://make.fun) best flight game
 bounty. It is plain static files: `game/` opens in a desktop browser and plays with no build step, no
 network request and no library.
